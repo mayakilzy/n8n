@@ -1,0 +1,30 @@
+const { Actor } = require('apify');
+
+Actor.main(async () => {
+    const input = await Actor.getInput();
+    const { urls } = input;
+
+    const requestQueue = await Actor.openRequestQueue();
+    for (const url of urls) {
+        await requestQueue.addRequest({ url });
+    }
+
+    const crawler = new Actor.CheerioCrawler({
+        requestQueue,
+        handlePageFunction: async ({ request, $, log }) => {
+            const title = $('h1.product_title').text().trim();
+            const price = $('p.price').first().text().trim();
+            const description = $('.woocommerce-product-details__short-description').text().trim();
+
+            await Actor.pushData({
+                url: request.url,
+                title,
+                price,
+                description,
+            });
+        },
+        maxRequestsPerCrawl: urls.length,
+    });
+
+    await crawler.run();
+});
